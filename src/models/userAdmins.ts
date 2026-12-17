@@ -1,9 +1,9 @@
 import mongoose from "mongoose";
 
+// _id is left to Mongoose (auto-generated ObjectId); declaring it without a default breaks save()
 const UserAdminSchema = new mongoose.Schema({
-    _id: { type: mongoose.Types.ObjectId },
-    username: { type: String, require: true, unique: true, lowercase: true },
-    password: { type: String, require: true, minLength: 6 },
+    username: { type: String, required: true, unique: true, lowercase: true },
+    password: { type: String, required: true, minLength: 6 },
 })
 // UserAdminSchema.pre('save', async function (next) {
 //     const salt = await bcrypt.genSalt();

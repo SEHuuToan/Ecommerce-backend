@@ -5,14 +5,12 @@ interface AuthenticatedRequest extends Request {
     decoded?: object;
   }
 const authenticateJWT = (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    let tokenHeader = req.headers.authorization;
+    const tokenHeader = req.headers.authorization;
     if (!tokenHeader) {
         return res.status(401).send('Access Denied Wrong TokenHeader');
     }
-    if(tokenHeader){
-        tokenHeader.split(' ')[1];
-    }
-    const token = tokenHeader
+    // Header has the form "Bearer <token>": take the token part only
+    const token = tokenHeader.split(' ')[1];
     if (!token) {
         return res.status(401).send('Access Denied Wrong token after split Bearer');
     }

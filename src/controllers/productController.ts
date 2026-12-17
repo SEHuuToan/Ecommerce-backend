@@ -142,6 +142,7 @@ const createProduct = async (req: AuthenticatedRequest, res: Response) => {
             return res.status(400).json({ success: 0, message: 'No images uploaded' }); 
         }
         const productData = JSON.parse(req.body.product);
+        productData.image = Array.isArray(productData.image) ? productData.image : [];
         for (const file of files) {
             const allowedFormats = ['png', 'jpg', 'jpeg', 'svg'];
             if (!allowedFormats.includes(file.mimetype.split('/')[1])) {
@@ -234,7 +235,7 @@ const updateProduct2 = async (req: Request, res: Response) => {
             // Kiểm tra xem có thay đổi trong mảng image so với productFromDB
             if (productData.image && productData.image.length !== productFromDB.image.length) {
                 imageListChanged = true;
-            } else {
+            } else if (productData.image) {
                 productData.image.forEach((imageUrl: string) => {
                     if (!productFromDB.image.some((image) => image.url === imageUrl)) {
                         imageListChanged = true;
@@ -282,9 +283,10 @@ const updateProduct2 = async (req: Request, res: Response) => {
                 return res.status(404).json({ success: 0, message: 'Product not found' });
             }
             // Lọc ra các URL hình ảnh còn lại sau khi so sánh với mảng `image` được gửi từ front-end
-            product.image as mongoose.Types.DocumentArray<{ url: string; public_id: string }> == product.image.filter((image) => {
-                return productData.image.some((img: Image) => img.url === image.url);
-            });
+            if (productData.image) {
+                const keptUrls = new Set(productData.image.map((img: Image | string) => typeof img === 'string' ? img : img.url));
+                product.image = product.image.filter((image) => keptUrls.has(image.url));
+            }
             // Thêm các URL hình ảnh mới vào mảng image của sản phẩm
             newImageUrls.forEach(newImage => {
                 if (!product.image.some((img) => img.url === newImage.url)) {
@@ -328,17 +330,15 @@ const searchProduct = async (req: Request, res: Response) => {
 //         res.status(500).send(error);
 //     }
 // }
-const getAllImageCloudinary = async () => {
-    const options = {
-        resource_type:"image", folder:"products", max_results: 100
-    }
+const getAllImageCloudinary = async (req: Request, res: Response) => {
     try {
-        const resources  = await cloudinary.api.resources({ options }); // Adjust max_results as needed
-        // resources is an array of all images in your Cloudinary account
-        return resources;
+        const resources = await cloudinary.api.resources({
+            resource_type: 'image', prefix: 'products', max_results: 100,
+        });
+        res.json(resources);
     } catch (error) {
         console.error('Error fetching images:', error);
-        throw error;
+        res.status(500).json({ success: 0, message: 'Failed to fetch images' });
     }
 }
 

@@ -58,6 +58,7 @@ const addBlog = async (req: Request, res: Response) => {
             return res.status(400).json({ success: 0, message: 'No images uploaded' });
         }
         const blogData = JSON.parse(req.body.blog);
+        blogData.image = Array.isArray(blogData.image) ? blogData.image : [];
         for (const file of files) {
             const allowedFormats = ['png', 'jpg', 'jpeg', 'svg'];
             if (!allowedFormats.includes(file.mimetype.split('/')[1])) {
@@ -113,7 +114,7 @@ const updateBlog = async (req: Request, res: Response) => {
             // Kiểm tra xem có thay đổi trong mảng image so với blogFromDB
             if (blogData.image && blogData.image.length !== blogFromDB.image.length) {
                 imageListChanged = true;
-            } else {
+            } else if (blogData.image) {
                 blogData.image.forEach((imageUrl: string) => {
                     if (!blogFromDB.image.includes(imageUrl)) {
                         imageListChanged = true;
@@ -161,9 +162,10 @@ const updateBlog = async (req: Request, res: Response) => {
                 return res.status(404).json({ success: 0, message: 'Product not found' });
             }
             // Lọc ra các URL hình ảnh còn lại sau khi so sánh với mảng `image` được gửi từ front-end
-            blog.image = blog.image.filter((image) => {
-                return blogData.image.some((img: Image) => img.url === image.url);
-            });
+            if (blogData.image) {
+                const keptUrls = new Set(blogData.image.map((img: Image | string) => typeof img === 'string' ? img : img.url));
+                blog.image = blog.image.filter((image) => keptUrls.has(image.url));
+            }
             // Thêm các URL hình ảnh mới vào mảng image của blog
             newImageUrls.forEach(newImage => {
                 if (!blog.image.some((img) => img.url === newImage.url)) {
@@ -183,29 +185,29 @@ const updateBlog = async (req: Request, res: Response) => {
 };
 const deleteBlog = async (req: Request, res: Response) => {
     const blogId = req.params.id;
-    const blogs = await Blog.findById(blogId);
-    if (!blogs) {
-        return res.status(404).send({ message: 'Blogs not found' });
-    }
-    const blogImages = blogs.image.map(img => img.public_id);
-    for (const imageUrl of blogImages) {
-        try {
-            const deleteImage = await cloudinary.uploader.destroy(imageUrl)
-            if (!deleteImage) {
-                console.log(`Deleted image successfully`);
-            } else {
-                console.error(`Failed to delete image`);
-            }
-        } catch (error) {
-            console.error(`Failed to delete image`, error);
+    try {
+        const blogs = await Blog.findById(blogId);
+        if (!blogs) {
+            return res.status(404).send({ message: 'Blogs not found' });
         }
+        const blogImages = (blogs.image || []).map((img: Image) => img.public_id);
+        for (const imageUrl of blogImages) {
+            try {
+                await cloudinary.uploader.destroy(imageUrl);
+            } catch (error) {
+                console.error(`Failed to delete image`, error);
+            }
+        }
+        await Blog.findByIdAndDelete(blogId);
+        res.status(200).json({
+            success: true,
+            message: 'Blog deleted successfully',
+            name: blogs.title,
+        });
+    } catch (error) {
+        console.error('Error deleting blog:', error);
+        res.status(500).send(error);
     }
-    await Blog.findByIdAndDelete(blogId);
-    res.status(200).json({
-        success: true,
-        message: 'Product deleted successfully',
-        name: blogs.title,
-    });
 };
 const deleteImageBlog = async (req: Request, res: Response) => {
     const blogId = req.params.blogId;

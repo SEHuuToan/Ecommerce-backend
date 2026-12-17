@@ -43,11 +43,18 @@ import cookieParser from 'cookie-parser';
 import path from 'path';
 
 dotenv.config();
+
+// Fail loudly at startup instead of returning confusing 500s later
+const requiredEnv = ['MONGO_URI', 'JWT_SECRET_KEY', 'JWT_REFRESH_SECRET_KEY', 'CLOUD_NAME', 'API_KEY', 'API_SECRET_KEY'];
+const missingEnv = requiredEnv.filter((name) => !process.env[name]);
+if (missingEnv.length > 0) {
+    console.warn(`[config] Missing env vars: ${missingEnv.join(', ')}. Create Ecommerce-backend/.env (see .env.example).`);
+}
 const port = process.env.PORT ? parseInt(process.env.PORT) : 4000;
 const hostname = process.env.HOST_NAME || '0.0.0.0';
 
 const allowedOrigins = [
-   'http://localhost:5173', 'https://ecommerce-frontend-beta-eight.vercel.app',
+   'http://localhost:5173', 'http://localhost:5174', 'https://ecommerce-frontend-beta-eight.vercel.app',
    'http://localhost:3001', 'https://ecommerce-admin-panel-nu.vercel.app'
 ]
 
